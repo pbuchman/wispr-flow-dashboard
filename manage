@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Install and control a user LaunchAgent on this Mac."""
+
+import json
+import os
+import plistlib
+import shutil
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+from urllib.request import build_opener, ProxyHandler
+
+ROOT = Path(__file__).resolve().parent
+LABEL = "com.pbuchman.wispr-flow-dashboard"
+DOMAIN = f"gui/{os.getuid()}"
+JOB = f"{DOMAIN}/{LABEL}"
+PLIST = Path.home() / "Library/LaunchAgents" / f"{LABEL}.plist"
+APP = Path.home() / "Library/Application Support/Wispr Dashboard"
+URL = "http://127.0.0.1:48732"
+FILES = ("dashboard.py", "web/index.html", "web/dashboard.css", "web/dashboard.js")
+PYTHON = "/opt/homebrew/bin/python3.13"
+if not Path(PYTHON).is_file():
+    PYTHON = sys.executable
+
+
+def loaded():
+    return subprocess.run(["launchctl", "print", JOB], capture_output=True).returncode == 0
+
+
+def healthy():
+    local = build_opener(ProxyHandler({}))
+    try:
+        with local.open(URL + "/health", timeout=1) as response:
+            return json.load(response) == {"service": "wispr-flow-dashboard"}
+    except (OSError, ValueError):
+        return False
+
+
+def check():
+    subprocess.run([PYTHON, "-B", "-m", "unittest", "-q"], cwd=ROOT, check=True)
+    for name in FILES:
+        if not (ROOT / name).is_file():
+            sys.exit(f"Missing file: {name}")
+    if shutil.which("node"):
+        subprocess.run(["node", "--check", "web/dashboard.js"], cwd=ROOT, check=True)
+
+
+def stop():
+    if loaded():
+        subprocess.run(["launchctl", "bootout", JOB], check=True)
+        for _ in range(50):
+            if not loaded():
+                return
+            time.sleep(0.1)
+        sys.exit("The previous job is still stopping. Retry in a few seconds.")
+
+
+def install():
+    check()
+    if not loaded():
+        with socket.socket() as sock:
+            if sock.connect_ex(("127.0.0.1", 48732)) == 0:
+                sys.exit("Port 48732 is in use. No changes made.")
+    os.umask(0o077)
+    PLIST.parent.mkdir(parents=True, exist_ok=True)
+    (APP / "web").mkdir(parents=True, exist_ok=True)
+    job = dict(Label=LABEL, ProgramArguments=[PYTHON, "-I", "-B", str(APP / "dashboard.py")],
+               RunAtLoad=True, KeepAlive=True, ThrottleInterval=10, ProcessType="Background")
+    for name in FILES:
+        shutil.copyfile(ROOT / name, APP / (name + ".new"))
+    draft = PLIST.with_suffix(".plist.new")
+    draft.write_bytes(plistlib.dumps(job))
+    subprocess.run(["plutil", "-lint", str(draft)], check=True)
+    stop()
+    for name in FILES:
+        (APP / (name + ".new")).replace(APP / name)
+    draft.replace(PLIST)
+    subprocess.run(["launchctl", "bootstrap", DOMAIN, str(PLIST)], check=True)
+    for _ in range(80):
+        if loaded() and healthy():
+            print(f"Running at {URL}/")
+            return
+        time.sleep(0.2)
+    sys.exit(f"Startup failed. Inspect launchctl print {JOB}")
+
+
+if __name__ == "__main__":
+    if sys.platform != "darwin" or os.getuid() == 0:
+        sys.exit("Run this as the signed-in macOS user.")
+    action = sys.argv[1:]
+    if action in (["install"], ["update"]):
+        install()
+    elif action == ["test"]:
+        check()
+    elif action == ["status"]:
+        if not (loaded() and healthy()):
+            sys.exit("Service unavailable.")
+        print(f"Running at {URL}/")
+    elif action == ["open"]:
+        subprocess.run(["open", "-a", "Google Chrome", URL + "/"], check=True)
+    elif action == ["uninstall"]:
+        stop()
+        PLIST.unlink(missing_ok=True)
+        for name in FILES:
+            (APP / name).unlink(missing_ok=True)
+        print("LaunchAgent and installed dashboard files removed.")
+    else:
+        sys.exit("Usage: ./manage install|update|test|status|open|uninstall")

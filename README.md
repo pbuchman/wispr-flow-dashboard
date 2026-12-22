@@ -1,0 +1,39 @@
+# Wispr Flow Dashboard
+
+A quiet second-monitor display for one Mac. Open [the dashboard](http://127.0.0.1:48732/) in Chrome. The background service starts at macOS login and restarts if it exits. It leaves the browser closed until you choose to open it.
+
+## Everyday use
+
+- **Session words** counts completed dictations started on this Mac since you opened the page or clicked **Reset session**. Reloading the page starts over. The session also resets at local midnight.
+- **Dictation speed** divides the total words by the combined recording time in minutes. This includes pauses inside recordings. Waiting between recordings leaves the number unchanged.
+- **Words today** adds the desktop and mobile counts saved by Wispr Insights. It can lag behind the session counter. The footer shows when Wispr saved that file.
+
+The page checks for updates every two seconds while active. It draws a step for each completed recording. **Recordings** shows word counts with bar widths proportional to recording lengths. **Speed** shows each recording's words per minute and the weighted session average. Hover for details. The time range ends at the last recording, so the chart stays still between dictations.
+
+**From zero** shows the session count. The other baseline adds the initial daily total to Mac session words. It stays fixed even if the mobile total changes.
+
+## Install and update
+
+Use the signed-in macOS account that runs Wispr Flow. Python 3.13 from Homebrew is preferred. The launcher can also use its current Python 3 interpreter (3.9 or newer). No Python packages, build step or cloud account are required. Node is optional for JavaScript syntax checking.
+
+Run these commands from the project directory.
+
+```sh
+./manage install
+./manage open
+```
+
+After editing the checkout, run **`./manage update`**. It checks the code, copies the four runtime files, reloads the LaunchAgent and checks the local health endpoint. It uses the current working tree, including uncommitted changes. It never pulls from GitHub. Reload the page when ready to start a new session with the updated UI.
+
+| Command | Purpose |
+| --- | --- |
+| `./manage test` | Run the small synthetic test suite and optional JS syntax check |
+| `./manage status` | Check the loaded job and local HTTP response |
+| `./manage open` | Open the dashboard in Google Chrome |
+| `./manage uninstall` | Stop the job and remove its plist and installed code. Keep the checkout and Wispr data |
+
+## Local data boundary
+
+The server listens on IPv4 loopback only. Other processes on this Mac can access this local port. There is no separate login, network sharing, telemetry, app database or saved session history. The service reads only recording metadata from Wispr's SQLite history and daily counters from its Insights cache. No transcript or audio is selected. Removing the service leaves Wispr Flow untouched.
+
+If the dashboard is offline, run `./manage status` and `./manage update`. If the service is healthy, check that Wispr Flow is signed in and local history is available. The daily counter can be unavailable independently of recordings. Wispr owns both formats and updates can change them. See [AGENTS.md](AGENTS.md) for maintenance details.

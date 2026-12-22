@@ -1,0 +1,33 @@
+# Working on Wispr Flow Dashboard
+
+This is Piotr's personal, single-user macOS dashboard in `~/personal/wispr-flow-dashboard`. The private repository is `pbuchman/wispr-flow-dashboard` on GitHub, branch `main`. Use the personal `pbuchman` account. Follow the Mac's shared Git identity rules before every authenticated command and verify the effective author before committing.
+
+## Keep the scope small
+
+- Write UI copy, tooltips, errors, comments, documentation and tests in English. Preserve the current quiet second-monitor layout unless asked to change it. No screenshots, recordings, telemetry, goals, attention-grabbing animations or external UI assets.
+- Serve only `http://127.0.0.1:48732/` on this Mac. No LAN, iPad, tunnels, cloud deployment, Home Dev release or automatic Git pulls. A later request for network access requires a separate design.
+- Keep the repository code-only. Never copy or commit real statistics, logs, screenshots, local identifiers, credentials, database files or cache contents. Use synthetic fixtures. No Wispr authentication or private network API is needed.
+- The dashboard owns no database. Read Wispr's files in place. Never update them or change privacy settings. Do not select text, audio, URLs, screenshots or app context. Avoid printing full records or the Insights file.
+- Use the Python standard library and browser APIs. Keep checks small. No additional frameworks, build pipeline or CI setup is needed for routine changes.
+
+## Source and behavior
+
+- `dashboard.py` serves an explicit list of assets, `GET /health` and `GET /api/session?start=<Unix milliseconds>`. Session records are triples of start milliseconds, word count and duration milliseconds. The service caps the start at local midnight and returns the weighted WPM, recording duration and optional daily totals.
+- The source directory is `~/Library/Application Support/Wispr Flow/`. Open `flow.sqlite` with `mode=ro`. Use `History.timestamp` (UTC), `numWords` and `duration` (seconds). Include completed, positive-length, positive-word desktop entries with status `formatted`. Exclude extension pastes. Filter by start time, so a recording already underway at reset is excluded.
+- Session speed is `60000 * sum(words) / sum(durationMs)`. Preserve pauses inside recordings. Exclude idle time between recordings. Never use a rolling minute of cache changes or average per-recording rates.
+- Read `insights-cache.json` only for the daily tile and optional starting baseline. Match today's local date in `snapshot.heatmap.days`. Sum `desktop_words` and `mobile_words`. Cache writes may be delayed or grouped. Keep the session usable when daily totals are unavailable.
+- `web/index.html`, `web/dashboard.css` and `web/dashboard.js` implement the dashboard and Canvas charts. State lives in the tab. Poll every two seconds and redraw on data changes or interaction. Freeze the time axis between recordings. Reset affects this tab alone.
+- `test_dashboard.py` checks filtering, reset boundaries, weighted speed and the separate day total using temporary fixtures.
+
+## Routine update procedure
+
+1. Confirm the repository and inspect local changes. Preserve unrelated work. For a requested implementation, edit this checkout. For advice or a review alone, leave the running service unchanged.
+2. Run `./manage test` and `git diff --check`. For consequential changes get an independent review of the diff and verify fixes. Keep any new tests focused on changed behavior.
+3. For an authorized local update run `./manage update` from the intended checkout. It tests and installs the working tree. Verify `./manage status` and open the page in Chrome. Check the visible English labels and live data without screenshots. Reloading resets the dashboard, so preserve any active session by opening a separate tab for the check.
+4. Commit and push only when authorized. Check the remote remains private and verify the pushed SHA. Report checks, service state and publication separately. Do not upload personal data.
+
+## Installation and recovery
+
+`./manage install` and `./manage update` use the same local procedure. The signed-in user's job is `gui/$(id -u)/com.pbuchman.wispr-flow-dashboard`. Its plist is in `~/Library/LaunchAgents/`. Runtime files are copied to `~/Library/Application Support/Wispr Dashboard/`. Edit the repository, never the installed copy. Startup occurs at login, with no browser launch or administrator privileges.
+
+If startup fails, inspect `launchctl print "gui/$(id -u)/com.pbuchman.wispr-flow-dashboard"` and `lsof -nP -iTCP:48732 -sTCP:LISTEN`. Never kill an unknown listener. Correct the problem and rerun `./manage update`. To restore a known-good version without touching local changes, export the approved revision with `git archive` into a temporary directory, run its `./manage update`, then verify status. Use `./manage uninstall` only for a requested removal.

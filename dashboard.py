@@ -1,0 +1,152 @@
+"""Private, read-only browser dashboard for one macOS user's Wispr Flow data."""
+
+import json
+import sqlite3
+import time
+from contextlib import closing
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Lock
+from urllib.parse import parse_qs, urlsplit
+
+ROOT = Path(__file__).resolve().parent
+FLOW = Path.home() / "Library/Application Support/Wispr Flow"
+HOST = "127.0.0.1"
+PORT = 48732
+ORIGIN = f"http://{HOST}:{PORT}"
+
+# Unary + keeps SQLite from picking the status index over the timestamp index.
+QUERY = """
+    SELECT timestamp, numWords, duration
+    FROM History
+    WHERE timestamp >= ? AND +status = 'formatted' AND platform = 'desktop'
+      AND coalesce(transcriptOrigin, '') <> 'extension_paste'
+      AND numWords > 0 AND duration > 0
+    ORDER BY timestamp
+"""
+
+
+def recordings(database, since, now):
+    """Return only start time, word count and duration for completed recordings."""
+    utc = datetime.fromtimestamp(since / 1000, timezone.utc)
+    lower = utc.replace(tzinfo=None).isoformat(" ", timespec="milliseconds")
+    result = []
+    with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True, timeout=0.5)) as db:
+        for stamp, words, seconds in db.execute(QUERY, (lower,)):
+            start = datetime.fromisoformat(stamp[:23]).replace(tzinfo=timezone.utc)
+            ms = round(start.timestamp() * 1000)
+            length = round(seconds * 1000)
+            if since <= ms <= now and length > 0:
+                result.append([ms, int(words), length])
+    return result
+
+
+class DailyTotals:
+    """Keep only today's numbers and an in-process account change indicator."""
+
+    def __init__(self, path):
+        self.path = path
+        self.lock = Lock()
+        self.owner = self.key = self.value = None
+        self.generation = 0
+
+    def read(self, today):
+        with self.lock:
+            try:
+                key = (today, self.path.stat().st_mtime_ns)
+                if self.key == key:
+                    return self.value
+                snapshot = json.loads(self.path.read_bytes())["snapshot"]
+                owner = snapshot["ownerUuid"]
+                day = next(
+                    (item for item in snapshot["heatmap"]["days"] if item["date"] == today),
+                    None,
+                )
+                if day is None:
+                    if datetime.fromtimestamp(key[1] / 1e9).date().isoformat() != today:
+                        return None
+                    day = {"desktop_words": 0, "mobile_words": 0}
+                pc, phone = day["desktop_words"], day["mobile_words"]
+                if not all(type(v) is int and v >= 0 for v in (pc, phone)):
+                    return None
+                if owner != self.owner:
+                    self.owner = owner
+                    self.generation += 1
+                self.key = key
+                self.value = dict(pc=pc, phone=phone, saved=key[1] // 1_000_000,
+                                  generation=self.generation)
+                return self.value
+            except (OSError, KeyError, TypeError, ValueError):
+                return None
+
+
+DAILY = DailyTotals(FLOW / "insights-cache.json")
+
+
+def session(start, now, database=FLOW / "flow.sqlite", daily=DAILY):
+    local = datetime.fromtimestamp(now / 1000)
+    midnight = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    since = max(int(midnight.timestamp() * 1000), min(start, now))
+    rows = recordings(database, since, now)
+    words = sum(row[1] for row in rows)
+    duration = sum(row[2] for row in rows)
+    return dict(
+        since=since, recordings=rows, recordingMs=duration,
+        wpm=words * 60_000 / duration if duration else None,
+        daily=daily.read(local.date().isoformat()),
+    )
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass  # No request or activity logs.
+
+    def reply(self, body, mime="application/json", status=200):
+        self.send_response(status)
+        self.send_header("Content-Type", mime + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+                         "img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if (self.headers.get("Host") != f"{HOST}:{PORT}"
+                or self.headers.get("Origin", ORIGIN) != ORIGIN
+                or self.headers.get("Sec-Fetch-Site") == "cross-site"
+                and self.headers.get("Sec-Fetch-Mode") != "navigate"):
+            return self.reply(b"{}", status=403)
+        route = urlsplit(self.path)
+        if route.path in self.server.assets:
+            return self.reply(*self.server.assets[route.path])
+        if route.path == "/health":
+            return self.reply(b'{"service":"wispr-flow-dashboard"}')
+        if route.path != "/api/session":
+            return self.reply(b"{}", status=404)
+        if self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin":
+            return self.reply(b"{}", status=403)
+        try:
+            start = int(parse_qs(route.query)["start"][0])
+        except (KeyError, ValueError):
+            return self.reply(b"{}", status=400)
+        try:
+            data = session(start, time.time_ns() // 1_000_000)
+        except (sqlite3.Error, TypeError, ValueError, OverflowError):
+            return self.reply(b'{"error":"History unavailable"}', status=503)
+        self.reply(json.dumps(data).encode())
+
+
+if __name__ == "__main__":
+    web = ROOT / "web"
+    with ThreadingHTTPServer((HOST, PORT), Handler) as server:
+        server.assets = {
+            "/": ((web / "index.html").read_bytes(), "text/html"),
+            "/dashboard.css": ((web / "dashboard.css").read_bytes(), "text/css"),
+            "/dashboard.js": ((web / "dashboard.js").read_bytes(), "text/javascript"),
+        }
+        server.serve_forever()

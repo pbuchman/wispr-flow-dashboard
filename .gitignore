@@ -1,0 +1,17 @@
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+.env*
+*.sqlite*
+*.db*
+*.log
+insights-cache.json
+*.png
+*.jpg
+*.webp
+*.wav
+*.m4a
+
+# Keep shared instructions in this repository.
+!/AGENTS.md

@@ -6,7 +6,10 @@ A quiet second-monitor display for one Mac. Open [the dashboard](http://127.0.0.
 
 - **Session words** counts completed dictations started on this Mac since you opened the dashboard in a new tab, clicked **Reset session** or reached local midnight, whichever came last. Reloading the tab keeps the same session. If the tab sleeps through midnight, it counts from midnight when it wakes up.
 - **Dictation speed** divides the total words by the combined recording time in minutes. This includes pauses inside recordings. Waiting between recordings leaves the number unchanged.
-- **Words today** adds the desktop and mobile counts saved by Wispr Insights in `insights-cache.json`. Both counts can lag behind the session counter. The footer shows when Wispr saved that file. Resetting the session leaves these counts alone.
+- **This Mac today** counts words in this Mac's local history since local midnight, using the same recording filters as the session. It works even when Wispr Insights is unavailable. Deleting local recordings can reduce this count.
+- **Words today** adds **Desktop** and **Mobile** from the account's Wispr Insights file, `insights-cache.json`. Desktop can include other computers. Words from this Mac contribute to Desktop, so the dashboard never adds the local count again. The footer shows when Wispr saved the file. Updates from other devices can arrive later.
+
+Resetting the session leaves both daily counts alone.
 
 The page checks for updates every two seconds while active. It draws a step for each completed recording. **Recordings** shows word counts with bar widths proportional to recording lengths. **Speed** shows each recording's words per minute and the weighted session average. Hover for details. The time range ends at the last recording, so the chart stays still between dictations.
 

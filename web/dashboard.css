@@ -10,6 +10,7 @@
   --muted: #a1ada9;
   --mint: #81e5c7;
   --lav: #b7acff;
+  --sky: #90cded;
   --sun: #ffbf78;
 }
 body {
@@ -146,12 +147,12 @@ svg {
 }
 .metrics {
   display: grid;
-  grid-template-columns: 1.04fr 1fr 1fr;
+  grid-template-columns: 1.08fr 1fr 1fr 1.12fr;
   margin: clamp(26px, 5vh, 68px) 0;
   align-items: stretch;
 }
 .stat {
-  padding-left: clamp(18px, 4vw, 85px);
+  padding-left: clamp(16px, 2.4vw, 48px);
   border-left: 1px solid var(--line);
   min-width: 0;
 }
@@ -339,7 +340,7 @@ footer svg {
     display: none;
   }
   .stat {
-    padding-left: 22px;
+    padding-left: 16px;
   }
   .tabs button,
   #ranges button {
@@ -359,7 +360,7 @@ footer svg {
     gap: 6px;
   }
   .stat strong {
-    font-size: 6.7vw;
+    font-size: 5.7vw;
   }
 }
 @media (max-width: 700px) {
@@ -396,20 +397,13 @@ footer svg {
   .stat {
     padding-left: 12px;
   }
-  .stat:nth-child(2) {
+  .stat:nth-child(odd) {
     border: 0;
     padding: 0;
   }
-  .stat:first-child {
-    grid-column: span 2;
-    padding: 0;
-  }
   .stat strong {
-    font-size: 10vw;
+    font-size: 9vw;
     margin: 5px 0;
-  }
-  .stat:first-child strong {
-    font-size: 15vw;
   }
   .detail {
     font-size: 12px;
@@ -417,12 +411,6 @@ footer svg {
   .stat small {
     font-size: 14px;
     gap: 6px;
-  }
-  .stat:first-child .detail span {
-    width: auto;
-  }
-  .stat:first-child .detail .sep {
-    display: block;
   }
   .tabs {
     width: 100%;

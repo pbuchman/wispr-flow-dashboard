@@ -21,6 +21,7 @@ class DashboardTests(unittest.TestCase):
         with closing(sqlite3.connect(self.db)) as db:
             db.execute("CREATE TABLE History(timestamp, numWords, duration, status, platform, transcriptOrigin)")
             for offset, n, length, status, platform, origin in [
+                (-36001, 50, 5, "formatted", "desktop", None),
                 (-20, 7, 5, "formatted", "desktop", None),
                 (0, 10, 10, "formatted", "desktop", None),
                 (90, 90, 30, "formatted", "desktop", "dictation"),
@@ -49,11 +50,21 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(self.read(10)["wpm"], 180)
         self.assertIsNone(self.read(100)["wpm"])
 
+    def test_mac_today_survives_reset_without_insights(self):
+        before, after = self.read(), self.read(160)
+        self.assertEqual(before["macToday"], 107)
+        self.assertEqual(after["macToday"], 107)
+        self.assertEqual(after["recordings"], [])
+        self.assertIsNone(after["daily"])
+
     def test_resuming_after_midnight_includes_the_new_days_recordings(self):
         midnight = int(datetime(2026, 1, 2).timestamp() * 1000)
         result = session(midnight - 1000, self.start + 200_000, self.db, self.cache)
         self.assertEqual(result["since"], midnight)
         self.assertEqual([row[1] for row in result["recordings"]], [7, 10, 90])
+        self.assertEqual(result["macToday"], 107)
+        next_day = int(datetime(2026, 1, 3).timestamp() * 1000)
+        self.assertEqual(session(midnight, next_day, self.db, self.cache)["macToday"], 0)
 
     def test_daily_counts_are_separate(self):
         day = dict(date="2026-01-02", desktop_words=400, mobile_words=40)
@@ -61,6 +72,7 @@ class DashboardTests(unittest.TestCase):
             "snapshot": {"ownerUuid": "fixture", "heatmap": {"days": [day]}}
         }))
         result = self.read()
+        self.assertEqual(result["macToday"], 107)
         self.assertEqual(result["daily"]["pc"] + result["daily"]["phone"], 440)
         self.assertEqual(result["wpm"], 150)
         restarted = DailyTotals(self.cache.path).read(day["date"])

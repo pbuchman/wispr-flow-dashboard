@@ -90,13 +90,16 @@ DAILY = DailyTotals(FLOW / "insights-cache.json")
 def session(start, now, database=FLOW / "flow.sqlite", daily=DAILY):
     local = datetime.fromtimestamp(now / 1000)
     midnight = local.replace(hour=0, minute=0, second=0, microsecond=0)
-    since = max(int(midnight.timestamp() * 1000), min(start, now))
-    rows = recordings(database, since, now)
+    day_start = int(midnight.timestamp() * 1000)
+    since = max(day_start, min(start, now))
+    today = recordings(database, day_start, now)
+    rows = [row for row in today if row[0] >= since]
     words = sum(row[1] for row in rows)
     duration = sum(row[2] for row in rows)
     return dict(
         since=since, recordings=rows, recordingMs=duration,
         wpm=words * 60_000 / duration if duration else None,
+        macToday=sum(row[1] for row in today),
         daily=daily.read(local.date().isoformat()),
     )
 

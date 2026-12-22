@@ -76,6 +76,7 @@ function fill(d) {
   const state = history.state;
   if (state?.since !== since || state.initial !== initial || state.source !== source)
     saveSession();
+  txt("mac-today", d.macToday == null ? "—" : num(d.macToday));
   txt("total", daily ? num(daily.pc + daily.phone) : "—");
   txt("pc", daily ? num(daily.pc) : "—");
   txt("phone", daily ? num(daily.phone) : "—");

@@ -146,6 +146,7 @@ if __name__ == "__main__":
     with ThreadingHTTPServer((HOST, PORT), Handler) as server:
         server.assets = {
             "/": ((web / "index.html").read_bytes(), "text/html"),
+            "/favicon.svg": ((web / "favicon.svg").read_bytes(), "image/svg+xml"),
             "/dashboard.css": ((web / "dashboard.css").read_bytes(), "text/css"),
             "/dashboard.js": ((web / "dashboard.js").read_bytes(), "text/javascript"),
         }

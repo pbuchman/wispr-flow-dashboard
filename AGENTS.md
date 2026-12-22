@@ -24,7 +24,7 @@ This is Piotr's personal, single-user macOS dashboard in `~/personal/wispr-flow-
 1. Confirm the repository and inspect local changes. Preserve unrelated work. For a requested implementation, edit this checkout. For advice or a review alone, leave the running service unchanged.
 2. Run `./manage test` and `git diff --check`. For consequential changes get an independent review of the diff and verify fixes. Keep any new tests focused on changed behavior.
 3. For an authorized local update run `./manage update` from the intended checkout. It tests and installs the working tree. Verify `./manage status` and open the page in Chrome. Check the visible English labels and live data without screenshots. Reloading resets the dashboard, so preserve any active session by opening a separate tab for the check.
-4. Commit and push only when authorized. Check the remote remains private and verify the pushed SHA. Report checks, service state and publication separately. Do not upload personal data.
+4. Whenever Piotr requests a change to this project, automatically commit the changes for that task and push them to `pbuchman/wispr-flow-dashboard` on `main` after the checks pass. This is standing authorization. Do not ask for separate confirmation unless Piotr's instructions for the task require it. Respect requests to skip a commit or push. Exclude unrelated work and personal data. Confirm the repository is private before pushing and verify that the remote `main` SHA matches the local commit afterward. Report checks, service state and publication separately.
 
 ## Installation and recovery
 

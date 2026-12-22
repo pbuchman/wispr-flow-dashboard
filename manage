@@ -19,7 +19,7 @@ JOB = f"{DOMAIN}/{LABEL}"
 PLIST = Path.home() / "Library/LaunchAgents" / f"{LABEL}.plist"
 APP = Path.home() / "Library/Application Support/Wispr Dashboard"
 URL = "http://127.0.0.1:48732"
-FILES = ("dashboard.py", "web/index.html", "web/dashboard.css", "web/dashboard.js")
+FILES = ("dashboard.py", "web/index.html", "web/favicon.svg", "web/dashboard.css", "web/dashboard.js")
 PYTHON = "/opt/homebrew/bin/python3.13"
 if not Path(PYTHON).is_file():
     PYTHON = sys.executable

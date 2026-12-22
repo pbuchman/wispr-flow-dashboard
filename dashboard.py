@@ -9,6 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Lock
 from urllib.parse import parse_qs, urlsplit
+from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parent
 FLOW = Path.home() / "Library/Application Support/Wispr Flow"
@@ -49,6 +50,8 @@ class DailyTotals:
         self.path = path
         self.lock = Lock()
         self.owner = self.key = self.value = None
+        # Generation numbers are meaningful only within one service lifetime.
+        self.instance = uuid4().hex
         self.generation = 0
 
     def read(self, today):
@@ -75,7 +78,7 @@ class DailyTotals:
                     self.generation += 1
                 self.key = key
                 self.value = dict(pc=pc, phone=phone, saved=key[1] // 1_000_000,
-                                  generation=self.generation)
+                                  instance=self.instance, generation=self.generation)
                 return self.value
             except (OSError, KeyError, TypeError, ValueError):
                 return None

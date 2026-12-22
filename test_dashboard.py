@@ -49,6 +49,12 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(self.read(10)["wpm"], 180)
         self.assertIsNone(self.read(100)["wpm"])
 
+    def test_resuming_after_midnight_includes_the_new_days_recordings(self):
+        midnight = int(datetime(2026, 1, 2).timestamp() * 1000)
+        result = session(midnight - 1000, self.start + 200_000, self.db, self.cache)
+        self.assertEqual(result["since"], midnight)
+        self.assertEqual([row[1] for row in result["recordings"]], [7, 10, 90])
+
     def test_daily_counts_are_separate(self):
         day = dict(date="2026-01-02", desktop_words=400, mobile_words=40)
         self.cache.path.write_text(json.dumps({
@@ -57,3 +63,5 @@ class DashboardTests(unittest.TestCase):
         result = self.read()
         self.assertEqual(result["daily"]["pc"] + result["daily"]["phone"], 440)
         self.assertEqual(result["wpm"], 150)
+        restarted = DailyTotals(self.cache.path).read(day["date"])
+        self.assertNotEqual(result["daily"]["instance"], restarted["instance"])

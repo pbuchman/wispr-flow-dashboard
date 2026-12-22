@@ -12,21 +12,28 @@ const duration = (ms) => {
     .join(":");
 };
 
-// One-time session handoff. Never persist session data in browser storage.
+// Keep the session boundary in this tab's history entry across reloads.
 const params = new URLSearchParams(location.hash.slice(1));
-let since = Number(params.get("start")) || Date.now(),
-  initial = params.has("baseline") ? Number(params.get("baseline")) : null;
-if (!Number.isSafeInteger(since) || since <= 0 || since > Date.now())
+const saved = params.has("start") ? null : history.state;
+let since = saved?.since ?? Number(params.get("start")),
+  initial = saved?.initial ??
+    (params.has("baseline") ? Number(params.get("baseline")) : null),
+  source = saved?.source ?? null;
+if (!Number.isSafeInteger(since) || since <= 0 || since > Date.now()) {
   since = Date.now();
+  initial = source = null;
+}
 if (!Number.isSafeInteger(initial) || initial < 0) initial = null;
-if (location.hash) history.replaceState(null, "", location.pathname);
+function saveSession() {
+  history.replaceState({ since, initial, source }, "", location.pathname);
+}
+saveSession();
 let view = "sum",
   range = 0,
   base = 0,
   points = [],
   now = 0,
   hover = null,
-  owner = null,
   signature = "",
   average = 0;
 const canvas = document.querySelector("canvas"),
@@ -39,17 +46,22 @@ function reset() {
   initial = null;
   signature = "";
   hover = null;
-  owner = null;
+  source = null;
+  saveSession();
   $("base").querySelector('[data-v="0"]').click();
   poll();
 }
 function fill(d) {
   const daily = d.daily;
-  if (owner !== null && daily && owner !== daily.generation) {
-    reset();
-    return;
+  if (daily) {
+    const current = daily.instance + "/" + daily.generation;
+    if (source !== null && source !== current) {
+      // Account continuity is unknown after a service restart.
+      initial = null;
+      $("base").querySelector('[data-v="0"]').click();
+    }
+    source = current;
   }
-  if (daily) owner = daily.generation;
   if (since !== d.since) {
     // A tab resumed after midnight already includes today's clips.
     initial = d.since > since ? 0 : null;
@@ -61,6 +73,9 @@ function fill(d) {
   }
   if (initial === null && daily && !d.recordings.length)
     initial = daily.pc + daily.phone;
+  const state = history.state;
+  if (state?.since !== since || state.initial !== initial || state.source !== source)
+    saveSession();
   txt("total", daily ? num(daily.pc + daily.phone) : "—");
   txt("pc", daily ? num(daily.pc) : "—");
   txt("phone", daily ? num(daily.phone) : "—");

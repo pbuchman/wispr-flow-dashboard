@@ -4,13 +4,13 @@ A quiet second-monitor display for one Mac. Open [the dashboard](http://127.0.0.
 
 ## Everyday use
 
-- **Session words** counts completed dictations started on this Mac since you opened the page or clicked **Reset session**. Reloading the page starts over. The session also resets at local midnight.
+- **Session words** counts completed dictations started on this Mac since you opened the dashboard in a new tab, clicked **Reset session** or reached local midnight, whichever came last. Reloading the tab keeps the same session. If the tab sleeps through midnight, it counts from midnight when it wakes up.
 - **Dictation speed** divides the total words by the combined recording time in minutes. This includes pauses inside recordings. Waiting between recordings leaves the number unchanged.
-- **Words today** adds the desktop and mobile counts saved by Wispr Insights. It can lag behind the session counter. The footer shows when Wispr saved that file.
+- **Words today** adds the desktop and mobile counts saved by Wispr Insights in `insights-cache.json`. Both counts can lag behind the session counter. The footer shows when Wispr saved that file. Resetting the session leaves these counts alone.
 
 The page checks for updates every two seconds while active. It draws a step for each completed recording. **Recordings** shows word counts with bar widths proportional to recording lengths. **Speed** shows each recording's words per minute and the weighted session average. Hover for details. The time range ends at the last recording, so the chart stays still between dictations.
 
-**From zero** shows the session count. The other baseline adds the initial daily total to Mac session words. It stays fixed even if the mobile total changes.
+**From zero** shows the session count. The other baseline adds the initial daily total to Mac session words. It stays fixed even if the mobile total changes. After a Wispr account change or a restart of the local service, the next available daily reading discards the old baseline. The session start stays the same.
 
 ## Install and update
 
@@ -23,7 +23,7 @@ Run these commands from the project directory.
 ./manage open
 ```
 
-After editing the checkout, run **`./manage update`**. It checks the code, copies the four runtime files, reloads the LaunchAgent and checks the local health endpoint. It uses the current working tree, including uncommitted changes. It never pulls from GitHub. Reload the page when ready to start a new session with the updated UI.
+After editing the checkout, run **`./manage update`**. It checks the code, copies the runtime files, reloads the LaunchAgent and checks the local health endpoint. It uses the current working tree, including uncommitted changes. It never pulls from GitHub. Reload the page to use the updated UI.
 
 | Command | Purpose |
 | --- | --- |
@@ -34,6 +34,6 @@ After editing the checkout, run **`./manage update`**. It checks the code, copie
 
 ## Local data boundary
 
-The server listens on IPv4 loopback only. Other processes on this Mac can access this local port. There is no separate login, network sharing, telemetry, app database or saved session history. The service reads only recording metadata from Wispr's SQLite history and daily counters from its Insights cache. No transcript or audio is selected. Removing the service leaves Wispr Flow untouched.
+The server listens on IPv4 loopback only. Other processes on this Mac can access this local port. There is no separate login, network sharing, telemetry or app database. The tab keeps its start time, optional starting word count and a temporary source marker in its current browser history entry. The service reads only recording metadata from Wispr's SQLite history and daily counters from its Insights cache. No transcript or audio is selected. Removing the service leaves Wispr Flow untouched.
 
 If the dashboard is offline, run `./manage status` and `./manage update`. If the service is healthy, check that Wispr Flow is signed in and local history is available. The daily counter can be unavailable independently of recordings. Wispr owns both formats and updates can change them. See [AGENTS.md](AGENTS.md) for maintenance details.

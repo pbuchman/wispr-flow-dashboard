@@ -6,9 +6,49 @@ import tempfile
 import unittest
 from contextlib import closing
 from datetime import datetime, timezone
+from http.client import HTTPConnection
+from http.server import HTTPServer
 from pathlib import Path
+from threading import Thread
 
-from dashboard import DailyTotals, session
+from dashboard import DailyTotals, Handler, allowed_origins, session
+
+
+class AccessTests(unittest.TestCase):
+    def test_local_and_serve_origins(self):
+        name = "mac.example.ts.net"
+        local = "127.0.0.1:48732"
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "serve-host"
+            self.assertEqual(allowed_origins(path), {local: "http://" + local})
+            path.write_text("*.example.ts.net")
+            self.assertEqual(allowed_origins(path), {local: "http://" + local})
+            path.write_text(name + "\n")
+            origins = allowed_origins(path)
+
+        with HTTPServer(("127.0.0.1", 0), Handler) as server:
+            server.origins = origins
+            server.assets = {}
+            thread = Thread(target=server.serve_forever, args=(0.01,))
+            thread.start()
+            try:
+                for host, headers, route, expected in [
+                    (local, {}, "/health", 200),
+                    (name, {}, "/health", 200),
+                    (name + ":443", {"Origin": "https://" + name}, "/health", 200),
+                    ("other.example.ts.net", {}, "/health", 403),
+                    (name, {"Origin": "http://" + local}, "/health", 403),
+                    (local, {"Origin": "https://" + name}, "/health", 403),
+                    (name, {"Sec-Fetch-Site": "same-site"}, "/api/session", 403),
+                    (name, {"Sec-Fetch-Site": "same-origin"}, "/api/session", 400),
+                ]:
+                    with self.subTest(host=host, headers=headers):
+                        with closing(HTTPConnection(*server.server_address, timeout=2)) as conn:
+                            conn.request("GET", route, headers={"Host": host, **headers})
+                            self.assertEqual(conn.getresponse().status, expected)
+            finally:
+                server.shutdown()
+                thread.join()
 
 
 class DashboardTests(unittest.TestCase):

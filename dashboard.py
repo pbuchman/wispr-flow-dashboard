@@ -1,6 +1,7 @@
 """Private, read-only browser dashboard for one macOS user's Wispr Flow data."""
 
 import json
+import re
 import sqlite3
 import time
 from contextlib import closing
@@ -15,7 +16,19 @@ ROOT = Path(__file__).resolve().parent
 FLOW = Path.home() / "Library/Application Support/Wispr Flow"
 HOST = "127.0.0.1"
 PORT = 48732
-ORIGIN = f"http://{HOST}:{PORT}"
+SERVE_HOST = Path.home() / ".config/wispr-flow-dashboard/serve-host"
+
+
+def allowed_origins(path):
+    """Keep local access independent of the optional Tailscale Serve hostname."""
+    origins = {f"{HOST}:{PORT}": f"http://{HOST}:{PORT}"}
+    try:
+        name = path.read_text(encoding="ascii").strip()
+    except (OSError, UnicodeError):
+        return origins
+    if re.fullmatch(r"[a-z0-9-]+\.[a-z0-9-]+\.ts\.net", name):
+        origins[name] = origins[name + ":443"] = "https://" + name
+    return origins
 
 # Unary + keeps SQLite from picking the status index over the timestamp index.
 QUERY = """
@@ -122,8 +135,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        if (self.headers.get("Host") != f"{HOST}:{PORT}"
-                or self.headers.get("Origin", ORIGIN) != ORIGIN
+        origin = self.server.origins.get(self.headers.get("Host"))
+        if (not origin or self.headers.get("Origin", origin) != origin
                 or self.headers.get("Sec-Fetch-Site") == "cross-site"
                 and self.headers.get("Sec-Fetch-Mode") != "navigate"):
             return self.reply(b"{}", status=403)
@@ -150,6 +163,7 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     web = ROOT / "web"
     with ThreadingHTTPServer((HOST, PORT), Handler) as server:
+        server.origins = allowed_origins(SERVE_HOST)
         server.assets = {
             "/": ((web / "index.html").read_bytes(), "text/html"),
             "/favicon.svg": ((web / "favicon.svg").read_bytes(), "image/svg+xml"),

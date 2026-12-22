@@ -329,15 +329,23 @@ for (const id of ["views", "base", "ranges"]) {
     draw();
   };
 }
-canvas.onpointermove = (e) => {
+canvas.onpointerdown = canvas.onpointermove = (e) => {
   hover = e.offsetX;
   draw();
 };
-canvas.onpointerleave = () => {
+function clearHover() {
   hover = null;
   draw();
+}
+canvas.onpointerleave = (e) => {
+  if (e.pointerType !== "touch") clearHover();
 };
+canvas.onpointercancel = clearHover;
+document.addEventListener("pointerdown", (e) => {
+  if (e.target !== canvas && hover !== null) clearHover();
+});
 new ResizeObserver(draw).observe(canvas);
+$("expand").hidden = !document.fullscreenEnabled;
 $("expand").onclick = () =>
   document.fullscreenElement
     ? document.exitFullscreen()
@@ -368,7 +376,7 @@ async function poll() {
     $("error").hidden = false;
     txt(
       "error",
-      "Check Wispr Flow and the local service. Retrying every two seconds.",
+      "Check your connection and Wispr Flow on the Mac. Retrying every two seconds.",
     );
   } finally {
     busy = false;

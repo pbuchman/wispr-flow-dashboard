@@ -8,7 +8,7 @@ I built this dashboard to answer those questions in real time. It runs locally o
 
 ![Wispr Flow Dashboard on iPad showing session duration, word counts, dictation speed and a cumulative chart](docs/wispr-ipad.png)
 
-*An actual work session, viewed on my iPad.*
+*A work session on my Mac, viewed on my iPad. Each step marks a completed dictation.*
 
 ## Why I built this
 
@@ -39,14 +39,14 @@ The server uses the Python standard library. The browser draws the charts with v
 
 ```mermaid
 flowchart LR
-    A[Wispr Flow SQLite] -->|Read-only metadata| C[Local Python server]
+    A[Wispr Flow SQLite] -->|Read-only metadata| C[Python server on the Mac]
     B[Wispr Insights cache] -->|Daily totals| C
-    C --> D[Browser on Mac]
+    C -->|Local HTTP| D[Browser on the same Mac]
     C -->|Optional| E[Tailscale Serve]
-    E -->|Private HTTPS| F[iPhone or iPad]
+    E -->|Private HTTPS| F[Browser on any authorized tailnet device]
 ```
 
-You can install the dashboard as a web app on your Mac, iPhone or iPad.
+On the Mac, open the dashboard directly in your browser. For [access from other devices](docs/private-access.md), enable Tailscale Serve on the Mac. Any device your tailnet policy allows to reach the dashboard can open its private HTTPS address in a browser. [Installing the web app](docs/web-app.md) is optional.
 
 ## Quick start
 

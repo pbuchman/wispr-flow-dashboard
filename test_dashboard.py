@@ -159,15 +159,20 @@ class DashboardTests(unittest.TestCase):
                     request(remote, "POST", headers, 403)
                 before = request(remote)
                 self.assertEqual(before["since"], first["since"])
+                self.assertEqual(before["elapsedMinutes"], 3)
                 self.assertEqual(len(before["recordings"]), 2)
                 after = request(remote, "POST", valid)
+                self.assertEqual(after["elapsedMinutes"], 0)
                 self.assertEqual(request(local), after)
                 self.assertEqual(after["recordings"], [])
                 self.assertEqual(after["macToday"], before["macToday"])
                 self.assertEqual(after["daily"], before["daily"])
                 server.shared = SharedSession(path, self.db, self.cache)
-                clock.return_value += 10_000_000_000
-                self.assertEqual(request(local)["since"], after["since"])
+                clock.return_value += 60_000_000_000
+                resumed = request(local)
+                self.assertEqual(resumed["since"], after["since"])
+                self.assertEqual(resumed["elapsedMinutes"], 1)
+                self.assertEqual(resumed["recordings"], [])
                 clock.return_value = int(datetime(2026, 1, 3, 1).timestamp()) * 10**9
                 self.assertEqual(request(remote)["since"], int(datetime(2026, 1, 3).timestamp()) * 1000)
             finally:

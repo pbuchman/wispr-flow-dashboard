@@ -60,11 +60,28 @@ h1 {
   width: 38px;
   height: 38px;
 }
-.brand span {
+.brand h1 > span {
   font-weight: 400;
   color: var(--muted);
   margin-left: 12px;
   letter-spacing: -0.025em;
+}
+.brand small {
+  color: #e0e5e2;
+  font-size: 0.88em;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.brand small b {
+  font-weight: 500;
+}
+.brand small::before {
+  content: "·";
+  color: #687370;
+  margin: 0 12px;
+}
+.brand small span {
+  display: none;
 }
 button {
   color: var(--muted);
@@ -336,7 +353,18 @@ footer svg {
   width: 16px;
 }
 @media (max-width: 970px) {
-  .brand span {
+  .brand small {
+    display: block;
+    margin-top: 2px;
+    font-size: 14px;
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .brand small span {
+    display: inline;
+  }
+  .brand small::before,
+  .brand h1 > span {
     display: none;
   }
   .stat {
@@ -452,6 +480,18 @@ footer svg {
   }
   footer svg {
     display: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .brand svg {
+    display: none;
+  }
+  h1 {
+    font-size: 17px;
+  }
+  .brand small {
+    font-size: 12px;
   }
 }
 

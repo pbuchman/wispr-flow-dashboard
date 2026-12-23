@@ -39,6 +39,9 @@ function fill(d) {
   txt("pc", daily ? num(daily.pc) : "—");
   txt("phone", daily ? num(daily.phone) : "—");
   txt("saved", daily ? clock(daily.saved) : "unavailable");
+  const minutes = d.elapsedMinutes;
+  txt("elapsed", minutes < 1 ? "<1m" : minutes < 60 ? minutes + "m" :
+    Math.floor(minutes / 60) + "h " + pad(minutes % 60) + "m");
   const stamp = JSON.stringify([since, initial, d.recordings]);
   if (stamp === signature) return;
   signature = stamp;

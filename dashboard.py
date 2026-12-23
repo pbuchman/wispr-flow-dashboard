@@ -111,7 +111,7 @@ def session(start, now, database=FLOW / "flow.sqlite", daily=DAILY):
     words = sum(row[1] for row in rows)
     duration = sum(row[2] for row in rows)
     return dict(
-        since=since, recordings=rows, recordingMs=duration,
+        since=since, elapsedMinutes=(now - since) // 60_000, recordings=rows, recordingMs=duration,
         wpm=words * 60_000 / duration if duration else None,
         macToday=sum(row[1] for row in today),
         daily=daily.read(local.date().isoformat()),

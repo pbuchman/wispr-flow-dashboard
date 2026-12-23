@@ -10,8 +10,9 @@ from http.client import HTTPConnection
 from http.server import HTTPServer
 from pathlib import Path
 from threading import Thread
+from unittest.mock import patch
 
-from dashboard import DailyTotals, Handler, allowed_origins, load_assets, session
+from dashboard import DailyTotals, Handler, SharedSession, allowed_origins, load_assets, session
 
 
 class AccessTests(unittest.TestCase):
@@ -59,7 +60,6 @@ class AccessTests(unittest.TestCase):
                     (name, {"Origin": "http://" + local}, "/health", 403),
                     (local, {"Origin": "https://" + name}, "/health", 403),
                     (name, {"Sec-Fetch-Site": "same-site"}, "/api/session", 403),
-                    (name, {"Sec-Fetch-Site": "same-origin"}, "/api/session", 400),
                 ]:
                     with self.subTest(host=host, headers=headers):
                         with closing(HTTPConnection(*server.server_address, timeout=2)) as conn:
@@ -124,6 +124,54 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(result["macToday"], 107)
         next_day = int(datetime(2026, 1, 3).timestamp() * 1000)
         self.assertEqual(session(midnight, next_day, self.db, self.cache)["macToday"], 0)
+
+    def test_shared_reset_across_hosts_and_restart(self):
+        path = self.db.with_name("session-start")
+        local, remote = "127.0.0.1:48732", "mac.example.ts.net"
+        self.cache.path.write_text(json.dumps({"snapshot": {
+            "ownerUuid": "fixture", "heatmap": {"days": [
+                dict(date="2026-01-02", desktop_words=400, mobile_words=40)
+            ]}
+        }}))
+        with HTTPServer(("127.0.0.1", 0), Handler) as server, patch("dashboard.time.time_ns") as clock:
+            server.origins = {local: "http://" + local, remote: "https://" + remote}
+            server.assets = {}
+            server.shared = SharedSession(path, self.db, self.cache)
+            thread = Thread(target=server.serve_forever, args=(0.01,))
+            thread.start()
+            self.addCleanup(thread.join)
+            def request(host, method="GET", headers=None, status=200):
+                route = "/api/session" + ("/reset" if method == "POST" else "")
+                with closing(HTTPConnection(*server.server_address, timeout=2)) as conn:
+                    conn.request(method, route, headers={"Host": host, **(headers or {})})
+                    response = conn.getresponse()
+                    self.assertEqual(response.status, status)
+                    return json.load(response)
+            try:
+                clock.return_value = (self.start - 1000) * 1_000_000
+                first = request(local)
+                self.assertEqual(first["initial"], 440)
+                clock.return_value = (self.start + 200_000) * 1_000_000
+                valid = {"Origin": server.origins[remote], "X-Wispr-Reset": "1"}
+                for headers in [{}, {"Origin": valid["Origin"]}, {"X-Wispr-Reset": "1"},
+                                {**valid, "Origin": server.origins[local]},
+                                {**valid, "Sec-Fetch-Site": "cross-site"}]:
+                    request(remote, "POST", headers, 403)
+                before = request(remote)
+                self.assertEqual(before["since"], first["since"])
+                self.assertEqual(len(before["recordings"]), 2)
+                after = request(remote, "POST", valid)
+                self.assertEqual(request(local), after)
+                self.assertEqual(after["recordings"], [])
+                self.assertEqual(after["macToday"], before["macToday"])
+                self.assertEqual(after["daily"], before["daily"])
+                server.shared = SharedSession(path, self.db, self.cache)
+                clock.return_value += 10_000_000_000
+                self.assertEqual(request(local)["since"], after["since"])
+                clock.return_value = int(datetime(2026, 1, 3, 1).timestamp()) * 10**9
+                self.assertEqual(request(remote)["since"], int(datetime(2026, 1, 3).timestamp()) * 1000)
+            finally:
+                server.shutdown()
 
     def test_daily_counts_are_separate(self):
         day = dict(date="2026-01-02", desktop_words=400, mobile_words=40)

@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Lock
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parent
@@ -118,6 +118,46 @@ def session(start, now, database=FLOW / "flow.sqlite", daily=DAILY):
     )
 
 
+class SharedSession:
+    """Serialize polls and resets. Persist only the Mac's session boundary."""
+
+    def __init__(self, path, database=FLOW / "flow.sqlite", daily=DAILY):
+        self.path, self.database, self.daily = path, database, daily
+        self.lock = Lock()
+        self.since = self.source = self.initial = None
+
+    def read(self, reset=False):
+        with self.lock:
+            now = time.time_ns() // 1_000_000
+            start = self.since
+            if start is None:
+                try:
+                    start = int(self.path.read_text())
+                except (FileNotFoundError, ValueError):
+                    start = now
+            data = session(now if reset else start, now, self.database, self.daily)
+            since = data["since"]
+            if reset or self.since != since:
+                self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                draft = self.path.with_suffix(".new")
+                draft.write_text(str(since))
+                draft.replace(self.path)
+                self.since = since
+                self.initial = 0 if since > start and not reset else None
+                self.source = None
+
+            daily = data["daily"]
+            if daily:
+                source = daily["instance"], daily["generation"]
+                if self.source is not None and source != self.source:
+                    self.initial = None
+                self.source = source
+                if self.initial is None and not data["recordings"]:
+                    self.initial = daily["pc"] + daily["phone"]
+            data["initial"] = self.initial
+            return data
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass  # No request or activity logs.
@@ -150,14 +190,23 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(b"{}", status=404)
         if self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin":
             return self.reply(b"{}", status=403)
+        self.send_session(reset=False)
+
+    def do_POST(self):
+        origin = self.server.origins.get(self.headers.get("Host"))
+        if (not origin or self.headers.get("Origin") != origin
+                or self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin"
+                or self.headers.get("X-Wispr-Reset") != "1"):
+            return self.reply(b"{}", status=403)
+        if self.path != "/api/session/reset":
+            return self.reply(b"{}", status=404)
+        self.send_session(reset=True)
+
+    def send_session(self, reset):
         try:
-            start = int(parse_qs(route.query)["start"][0])
-        except (KeyError, ValueError):
-            return self.reply(b"{}", status=400)
-        try:
-            data = session(start, time.time_ns() // 1_000_000)
-        except (sqlite3.Error, TypeError, ValueError, OverflowError):
-            return self.reply(b'{"error":"History unavailable"}', status=503)
+            data = self.server.shared.read(reset)
+        except (OSError, sqlite3.Error, TypeError, ValueError, OverflowError):
+            return self.reply(b'{"error":"Session unavailable"}', status=503)
         self.reply(json.dumps(data).encode())
 
 
@@ -184,6 +233,7 @@ def load_assets():
 
 if __name__ == "__main__":
     with ThreadingHTTPServer((HOST, PORT), Handler) as server:
+        server.shared = SharedSession(SERVE_HOST.with_name("session-start"))
         server.origins = allowed_origins(SERVE_HOST)
         server.assets = load_assets()
         server.serve_forever()

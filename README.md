@@ -10,7 +10,7 @@ Once the first online visit finishes caching the interface, the app can open off
 
 ## Everyday use
 
-- **Session words** counts completed dictations started on this Mac since you opened the dashboard in a new tab, clicked **Reset session** or reached local midnight, whichever came last. Reloading the tab keeps the same session. If the tab sleeps through midnight, it counts from midnight when it wakes up.
+- **Session words** counts completed dictations started on this Mac since the first dashboard visit, the last **Reset session** on any device or Mac local midnight, whichever came last. All tabs share the same session across reloads and service restarts. If the tab sleeps through midnight, it counts from midnight when it wakes up.
 - **Dictation speed** divides the total words by the combined recording time in minutes. This includes pauses inside recordings. Waiting between recordings leaves the number unchanged.
 - **Mac today** counts words in this Mac's local history since local midnight, using the same recording filters as the session. It works even when Wispr Insights is unavailable. Deleting local recordings can reduce this count.
 - **Words today** adds **Desktop** and **Mobile** from the account's Wispr Insights file, `insights-cache.json`. Desktop can include other computers. Words from this Mac contribute to Desktop, so the dashboard never adds the local count again. The footer shows when Wispr saved the file. Updates from other devices can arrive later.
@@ -43,7 +43,7 @@ After editing the checkout, run **`./manage update`**. It checks the code, copie
 
 ## Private access on other devices
 
-Open the HTTPS address shown by Tailscale Serve while connected to the tailnet. The Mac must be awake with the user signed in and Tailscale running. Each tab has its own session. Both daily counters follow the Mac’s local date.
+Open the HTTPS address shown by Tailscale Serve while connected to the tailnet. The Mac must be awake with the user signed in and Tailscale running. A reset applies to every device on its next refresh. Both daily counters follow the Mac’s local date.
 
 For initial setup or a MagicDNS name change, verify the tailnet policy permits access to this Mac on TCP 443 and the port is available. Save the Mac’s exact MagicDNS name outside Git, then install and share the service. HTTPS certificate issuance publishes the DNS name in certificate transparency logs.
 
@@ -61,6 +61,6 @@ Serve persists across updates. Use the regular update command for code changes. 
 
 ## Local data boundary
 
-The server listens on IPv4 loopback only. Other processes on this Mac can access this local port. Tailscale controls remote access. There is no separate login, telemetry or app database. The tab keeps its start time, optional starting word count and a temporary source marker in its current browser history entry. The service reads only recording metadata from Wispr's SQLite history and daily counters from its Insights cache. No transcript or audio is selected. Removing the service leaves Wispr Flow untouched.
+The server listens on IPv4 loopback only. Other processes on this Mac can access this local port. Tailscale controls remote access. There is no separate login, telemetry or app database. The Mac stores just the session start in `~/.config/wispr-flow-dashboard/session-start`. The shared chart baseline and source marker stay in service memory. The service reads only recording metadata from Wispr's SQLite history and daily counters from its Insights cache. No transcript or audio is selected. Removing the service leaves Wispr Flow untouched.
 
 If the dashboard is offline, run `./manage status` and `./manage update`. If the service is healthy, check that Wispr Flow is signed in and local history is available. The daily counter can be unavailable independently of recordings. Wispr owns both formats and updates can change them. See [AGENTS.md](AGENTS.md) for maintenance details.

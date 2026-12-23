@@ -12,22 +12,7 @@ const duration = (ms) => {
     .join(":");
 };
 
-// Keep the session boundary in this tab's history entry across reloads.
-const params = new URLSearchParams(location.hash.slice(1));
-const saved = params.has("start") ? null : history.state;
-let since = saved?.since ?? Number(params.get("start")),
-  initial = saved?.initial ??
-    (params.has("baseline") ? Number(params.get("baseline")) : null),
-  source = saved?.source ?? null;
-if (!Number.isSafeInteger(since) || since <= 0 || since > Date.now()) {
-  since = Date.now();
-  initial = source = null;
-}
-if (!Number.isSafeInteger(initial) || initial < 0) initial = null;
-function saveSession() {
-  history.replaceState({ since, initial, source }, "", location.pathname);
-}
-saveSession();
+let since = null, initial = null;
 let view = "sum",
   range = 0,
   base = 0,
@@ -40,42 +25,15 @@ const canvas = document.querySelector("canvas"),
   ctx = canvas.getContext("2d");
 const sec = (ms) =>
   (ms / 1000).toLocaleString("en-US", { maximumFractionDigits: 2 }) + " s";
-function reset() {
-  since = Date.now();
-  points = [];
-  initial = null;
-  signature = "";
-  hover = null;
-  source = null;
-  saveSession();
-  $("base").querySelector('[data-v="0"]').click();
-  poll();
-}
 function fill(d) {
   const daily = d.daily;
-  if (daily) {
-    const current = daily.instance + "/" + daily.generation;
-    if (source !== null && source !== current) {
-      // Account continuity is unknown after a service restart.
-      initial = null;
-      $("base").querySelector('[data-v="0"]').click();
-    }
-    source = current;
-  }
-  if (since !== d.since) {
-    // A tab resumed after midnight already includes today's clips.
-    initial = d.since > since ? 0 : null;
+  if (since !== d.since || initial !== d.initial) {
     since = d.since;
-    signature = "";
+    initial = d.initial;
     points = [];
     hover = null;
     $("base").querySelector('[data-v="0"]').click();
   }
-  if (initial === null && daily && !d.recordings.length)
-    initial = daily.pc + daily.phone;
-  const state = history.state;
-  if (state?.since !== since || state.initial !== initial || state.source !== source)
-    saveSession();
   txt("mac-today", d.macToday == null ? "—" : num(d.macToday));
   txt("total", daily ? num(daily.pc + daily.phone) : "—");
   txt("pc", daily ? num(daily.pc) : "—");
@@ -351,25 +309,31 @@ $("expand").onclick = () =>
     ? document.exitFullscreen()
     : document.documentElement.requestFullscreen();
 
-let busy = false;
-async function poll() {
-  if (busy) return;
-  busy = true;
-  const at = since;
+let pending = null;
+async function poll(reset = false) {
+  if (pending && !reset) return;
+  // A reset must not wait behind a slow read or accept its stale result.
+  pending?.abort();
+  const request = new AbortController();
+  pending = request;
+  const timeout = setTimeout(() => request.abort(), 3500);
   try {
-    const res = await fetch("/api/session?start=" + at, {
+    const res = await fetch(reset ? "/api/session/reset" : "/api/session", {
+      method: reset ? "POST" : "GET",
+      headers: reset ? { "X-Wispr-Reset": "1" } : {},
       cache: "no-store",
-      signal: AbortSignal.timeout(3500),
+      signal: request.signal,
     });
     if (!res.ok) throw Error();
     const data = await res.json();
-    if (at !== since) return;
+    if (pending !== request) return;
     fill(data);
     txt("status", "Live");
     $("status").classList.remove("bad");
     $("error").hidden = true;
     $("reset").disabled = false;
   } catch {
+    if (pending !== request) return;
     txt("status", "Offline");
     $("status").classList.add("bad");
     $("reset").disabled = true;
@@ -379,11 +343,14 @@ async function poll() {
       "Check your connection and Wispr Flow on the Mac. Retrying every two seconds.",
     );
   } finally {
-    busy = false;
-    if (at !== since) poll();
+    clearTimeout(timeout);
+    if (pending === request) pending = null;
   }
 }
-$("reset").onclick = reset;
+$("reset").onclick = () => {
+  $("reset").disabled = true;
+  poll(true);
+};
 poll();
 setInterval(poll, 2000);
 document.addEventListener("visibilitychange", () => {

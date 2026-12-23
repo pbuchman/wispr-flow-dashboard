@@ -389,3 +389,9 @@ setInterval(poll, 2000);
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) poll();
 });
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js").catch(() => {
+    console.warn("Offline dashboard unavailable.");
+  });
+}

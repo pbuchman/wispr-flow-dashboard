@@ -2,6 +2,12 @@
 
 A quiet second-monitor display for one Mac. Open [the dashboard](http://127.0.0.1:48732/) in Chrome. The background service starts at macOS login and restarts if it exits. It leaves the browser closed until you choose to open it.
 
+## Install as an app
+
+Open the dashboard in Chrome and choose **Install Wispr Flow Dashboard** from the address bar or browser menu. On iPhone or iPad, open the private Tailscale HTTPS address in Safari and choose **Share → Add to Home Screen**. Enable **Open as Web App** if offered.
+
+Once the first online visit finishes caching the interface, the app can open offline. The service worker saves only static files. An open page keeps its last readings marked **Offline** until the Mac responds again. A fresh offline launch has no live readings. Close all dashboard windows and tabs and reopen online to activate a pending offline update.
+
 ## Everyday use
 
 - **Session words** counts completed dictations started on this Mac since you opened the dashboard in a new tab, clicked **Reset session** or reached local midnight, whichever came last. Reloading the tab keeps the same session. If the tab sleeps through midnight, it counts from midnight when it wakes up.

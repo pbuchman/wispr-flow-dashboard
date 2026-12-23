@@ -8,6 +8,9 @@ __pycache__/
 *.log
 insights-cache.json
 *.png
+!/web/icon-180.png
+!/web/icon-192.png
+!/web/icon-512.png
 *.jpg
 *.webp
 *.wav

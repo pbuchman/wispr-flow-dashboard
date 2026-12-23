@@ -19,7 +19,8 @@ JOB = f"{DOMAIN}/{LABEL}"
 PLIST = Path.home() / "Library/LaunchAgents" / f"{LABEL}.plist"
 APP = Path.home() / "Library/Application Support/Wispr Dashboard"
 URL = "http://127.0.0.1:48732"
-FILES = ("dashboard.py", "web/index.html", "web/favicon.svg", "web/dashboard.css", "web/dashboard.js")
+FILES = ("dashboard.py", "web/index.html", "web/favicon.svg", "web/dashboard.css", "web/dashboard.js",
+         "web/manifest.webmanifest", "web/sw.js", "web/icon-180.png", "web/icon-192.png", "web/icon-512.png")
 PYTHON = "/opt/homebrew/bin/python3.13"
 if not Path(PYTHON).is_file():
     PYTHON = sys.executable
@@ -44,7 +45,8 @@ def check():
         if not (ROOT / name).is_file():
             sys.exit(f"Missing file: {name}")
     if shutil.which("node"):
-        subprocess.run(["node", "--check", "web/dashboard.js"], cwd=ROOT, check=True)
+        for script in ("web/dashboard.js", "web/sw.js"):
+            subprocess.run(["node", "--check", script], cwd=ROOT, check=True)
 
 
 def stop():

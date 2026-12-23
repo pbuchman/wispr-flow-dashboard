@@ -11,10 +11,29 @@ from http.server import HTTPServer
 from pathlib import Path
 from threading import Thread
 
-from dashboard import DailyTotals, Handler, allowed_origins, session
+from dashboard import DailyTotals, Handler, allowed_origins, load_assets, session
 
 
 class AccessTests(unittest.TestCase):
+    def test_app_shell(self):
+        assets = load_assets()
+        manifest = json.loads(assets["/manifest.webmanifest"][0])
+        self.assertEqual(manifest["display"], "standalone")
+        self.assertEqual(manifest["start_url"], "/")
+        sizes = set()
+        for icon in manifest["icons"]:
+            png, mime = assets[icon["src"]]
+            self.assertEqual(mime, "image/png")
+            width, height = (int.from_bytes(png[i:i + 4], "big") for i in (16, 20))
+            self.assertEqual(icon["sizes"], f"{width}x{height}")
+            sizes.add(width)
+        self.assertTrue({192, 512} <= sizes)
+        worker = assets["/sw.js"][0]
+        self.assertNotIn(b"__REVISION__", worker)
+        self.assertNotIn(b"__SHELL__", worker)
+        self.assertNotIn(b"/api/", worker)
+        self.assertNotIn(b"/health", worker)
+
     def test_local_and_serve_origins(self):
         name = "mac.example.ts.net"
         local = "127.0.0.1:48732"

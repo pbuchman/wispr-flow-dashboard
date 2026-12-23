@@ -1,5 +1,6 @@
 """Private, read-only browser dashboard for one macOS user's Wispr Flow data."""
 
+import hashlib
 import json
 import re
 import sqlite3
@@ -123,7 +124,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def reply(self, body, mime="application/json", status=200):
         self.send_response(status)
-        self.send_header("Content-Type", mime + "; charset=utf-8")
+        self.send_header("Content-Type", mime if mime == "image/png" else mime + "; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
@@ -160,14 +161,29 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(json.dumps(data).encode())
 
 
-if __name__ == "__main__":
+def load_assets():
     web = ROOT / "web"
+    assets = {
+        "/": ((web / "index.html").read_bytes(), "text/html"),
+        "/favicon.svg": ((web / "favicon.svg").read_bytes(), "image/svg+xml"),
+        "/dashboard.css": ((web / "dashboard.css").read_bytes(), "text/css"),
+        "/dashboard.js": ((web / "dashboard.js").read_bytes(), "text/javascript"),
+        "/manifest.webmanifest": ((web / "manifest.webmanifest").read_bytes(), "application/manifest+json"),
+    }
+    for size in (180, 192, 512):
+        name = f"icon-{size}.png"
+        assets["/" + name] = ((web / name).read_bytes(), "image/png")
+
+    worker = (web / "sw.js").read_bytes().replace(b"__SHELL__", json.dumps(list(assets)).encode())
+    revision = hashlib.sha256(worker)
+    for body, _ in assets.values():
+        revision.update(hashlib.sha256(body).digest())
+    assets["/sw.js"] = (worker.replace(b"__REVISION__", revision.hexdigest().encode()), "text/javascript")
+    return assets
+
+
+if __name__ == "__main__":
     with ThreadingHTTPServer((HOST, PORT), Handler) as server:
         server.origins = allowed_origins(SERVE_HOST)
-        server.assets = {
-            "/": ((web / "index.html").read_bytes(), "text/html"),
-            "/favicon.svg": ((web / "favicon.svg").read_bytes(), "image/svg+xml"),
-            "/dashboard.css": ((web / "dashboard.css").read_bytes(), "text/css"),
-            "/dashboard.js": ((web / "dashboard.js").read_bytes(), "text/javascript"),
-        }
+        server.assets = load_assets()
         server.serve_forever()

@@ -6,6 +6,10 @@ How much have I dictated since I sat down? How much time have I spent dictating?
 
 I built this dashboard to answer those questions in real time. It runs locally on my Mac and stays open on my iPad throughout the working day.
 
+![Wispr Flow Dashboard on iPad showing session duration, word counts, dictation speed and a cumulative chart](docs/wispr-ipad.png)
+
+*An actual work session, viewed on my iPad.*
+
 ## Why I built this
 
 Working with coding agents has fundamentally changed the way I develop software. Being able to direct them by voice has been an even bigger change.

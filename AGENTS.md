@@ -1,6 +1,6 @@
 # Working on Wispr Flow Dashboard
 
-This is Piotr's personal, single-user macOS dashboard in `~/personal/wispr-flow-dashboard`. The private repository is `pbuchman/wispr-flow-dashboard` on GitHub, branch `main`. Use the personal `pbuchman` account. Follow the Mac's shared Git identity rules before every authenticated command and verify the effective author before committing.
+This is Piotr's personal, single-user macOS dashboard in `~/personal/wispr-flow-dashboard`. The repository is `pbuchman/wispr-flow-dashboard` on GitHub, branch `main`. Use the personal `pbuchman` account. Follow the Mac's shared Git identity rules before every authenticated command and verify the effective author before committing.
 
 ## Keep the scope small
 

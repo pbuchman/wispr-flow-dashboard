@@ -1,12 +1,42 @@
 # Wispr Flow Dashboard
 
-A quiet second-monitor display for one Mac. Open [the dashboard](http://127.0.0.1:48732/) in Chrome. The background service starts at macOS login and restarts if it exits. It leaves the browser closed until you choose to open it.
+I start a block of work by tapping **Reset session** on my iPad. Then I turn back to the code on my Mac and start talking to my coding agents.
 
-## Install as an app
+Coding agents are central to how I work every day. **The biggest change for me has been using my voice to direct them.** With Wispr Flow, I can talk through a diff as I read it, question an assumption and give the agent a specific case to check while it’s fresh in my mind.
 
-Open the dashboard in Chrome and choose **Install Wispr Flow Dashboard** from the address bar or browser menu. On iPhone or iPad, open the private Tailscale HTTPS address in Safari and choose **Share → Add to Home Screen**. Enable **Open as Web App** if offered.
+Lately, I’ve been dictating several thousand words on a typical workday across my devices. I built this dashboard because I wanted to see what happens inside a single block of work. How quickly am I turning the ideas in my head into clear instructions the agents can act on?
 
-Once the first online visit finishes caching the interface, the app can open offline. The service worker saves only static files. An open page keeps its last readings marked **Offline** until the Mac responds again. A fresh offline launch has no live readings. Close all dashboard windows and tabs and reopen online to activate a pending offline update.
+Each step on the chart is a dictation on my Mac, including things I dictate outside my coding tools. I glance over at the iPad to see how the session is going. The pace gives me a feel for how engaged I am. Sometimes a single sentence is enough to change the direction of the work.
+
+## How I direct an agent
+
+Here’s an example of how I’d describe a problem in this dashboard.
+
+> I’m halfway through a dictation when I tap reset. Keep those words out of the new session, but count them in Mac today. Show me a test that covers both.
+
+I check the diff and run the tests to see whether the agent understood what I meant. The [reset tests](test_dashboard.py#L108-L117) check those two rules. The [implementation](dashboard.py#L105-L110) reads the day’s recordings once and uses each recording’s start time to decide whether it belongs in the session.
+
+## Quick start
+
+Use the signed-in macOS account that runs Wispr Flow. Python 3.13 from Homebrew is preferred. The launcher can also use its current Python 3 interpreter (3.9 or newer). No Python packages, build step or cloud account are required. Node is optional for JavaScript syntax checking.
+
+From the project directory, install the login service and open [the dashboard](http://127.0.0.1:48732/) in Chrome.
+
+```sh
+./manage install
+./manage open
+```
+
+The service starts at macOS login and restarts if it exits. You choose when to open the browser.
+
+After editing the checkout, run **`./manage update`**. It checks the code, copies the runtime files, reloads the LaunchAgent and checks the local health endpoint. It uses the current working tree, including uncommitted changes. It never pulls from GitHub. Reload the page to use the updated UI.
+
+| Command | Purpose |
+| --- | --- |
+| `./manage test` | Run the small synthetic test suite and optional JS syntax check |
+| `./manage status` | Check the loaded job and local HTTP response |
+| `./manage open` | Open the dashboard in Google Chrome |
+| `./manage uninstall` | Stop the job and remove its plist and installed code. Keep the checkout and Wispr data |
 
 ## Everyday use
 
@@ -19,27 +49,26 @@ Resetting the session leaves both daily counts alone.
 
 The page checks for updates every two seconds while active. It draws a step for each completed recording. **Recordings** shows word counts with bar widths proportional to recording lengths. **Speed** shows each recording's words per minute and the weighted session average. Hover or tap for details. The time range ends at the last recording, so the chart stays still between dictations.
 
-**From zero** shows the session count. The other baseline adds the initial daily total to Mac session words. It stays fixed even if the mobile total changes. After a Wispr account change or a restart of the local service, the next available daily reading discards the old baseline. The session start stays the same.
+**From zero** shows the session count. If the daily total was 800 when the session began, **From 800** adds those 800 words to the session count. That starting value stays fixed even if the mobile total changes. After a Wispr account change or a restart of the local service, the next available daily reading discards the old baseline. The session start stays the same.
 
-## Install and update
+## How it works
 
-Use the signed-in macOS account that runs Wispr Flow. Python 3.13 from Homebrew is preferred. The launcher can also use its current Python 3 interpreter (3.9 or newer). No Python packages, build step or cloud account are required. Node is optional for JavaScript syntax checking.
+The server uses the Python standard library. The browser draws the charts with Canvas.
 
-Run these commands from the project directory.
-
-```sh
-./manage install
-./manage open
+```mermaid
+flowchart LR
+    A[Wispr Flow SQLite] -->|Recording metadata| C[Local Python server]
+    B[Wispr Insights cache] -->|Daily totals| C
+    C --> D[Browser on Mac]
+    C -->|Optional| E[Tailscale Serve]
+    E --> F[iPhone or iPad]
 ```
 
-After editing the checkout, run **`./manage update`**. It checks the code, copies the runtime files, reloads the LaunchAgent and checks the local health endpoint. It uses the current working tree, including uncommitted changes. It never pulls from GitHub. Reload the page to use the updated UI.
+## Install as an app
 
-| Command | Purpose |
-| --- | --- |
-| `./manage test` | Run the small synthetic test suite and optional JS syntax check |
-| `./manage status` | Check the loaded job and local HTTP response |
-| `./manage open` | Open the dashboard in Google Chrome |
-| `./manage uninstall` | Stop the job and remove its plist and installed code. Keep the checkout and Wispr data |
+Open the dashboard in Chrome and choose **Install Wispr Flow Dashboard** from the address bar or browser menu. On iPhone or iPad, open the private Tailscale HTTPS address in Safari and choose **Share → Add to Home Screen**. Enable **Open as Web App** if offered.
+
+Once the first online visit finishes caching the interface, the app can open offline. The service worker saves only static files. An open page keeps its last readings marked **Offline** until the Mac responds again. A fresh offline launch has no live readings. Close all dashboard windows and tabs and reopen online to activate a pending offline update.
 
 ## Private access on other devices
 

@@ -4,7 +4,7 @@
 - **Session duration** shows elapsed time in the header, including breaks. **Recording time** adds up the durations of completed recordings in the session.
 - **Dictation speed** divides the total words by the combined recording time in minutes. This includes pauses inside recordings. Waiting between recordings leaves the number unchanged.
 - **Mac today** counts words in this Mac's local history since local midnight, using the same recording filters as the session. It works even when Wispr Insights is unavailable. Deleting local recordings can reduce this count.
-- **Words today** adds **Desktop** and **Mobile** from the account's Wispr Insights file, `insights-cache.json`. Desktop can include other computers. Words from this Mac contribute to Desktop, so the dashboard never adds the local count again. The footer shows when Wispr saved the file. Updates from other devices can arrive later.
+- **Words today** adds **Desktop** and **Mobile**. The dashboard uses the higher of **Mac today** and the desktop count in Wispr Insights (`insights-cache.json`) as **Desktop**. This includes new local words while Insights catches up and avoids counting synced words twice. If Insights is unavailable, **Words today** shows **Mac today** and **Mobile** shows a dash.
 
 Resetting the session leaves both daily counts alone. A dictation that starts before a reset and finishes afterwards still counts towards **Mac today**. The new session excludes it.
 

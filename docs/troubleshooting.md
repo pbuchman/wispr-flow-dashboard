@@ -17,7 +17,7 @@ Check that the Mac is awake, the user is signed in and both devices are connecte
 
 ## Counts are missing or differ
 
-Check that Wispr Flow is signed in and local history is available. Finish a dictation on the Mac and allow a few seconds for the chart to update. **Words today** uses a separate Insights cache and can lag behind **Mac today**. Check the save time in the footer. The local session works even when Insights is unavailable.
+Check that Wispr Flow is signed in and local history is available. Finish a dictation on the Mac and allow a few seconds for the chart to update. **Words today** always includes at least **Mac today**. Counts from other devices can lag until Wispr updates Insights. Check the save time in the footer. When Insights is unavailable, only the local count contributes to **Words today**.
 
 Wispr controls both file formats. An update to Wispr Flow can change either format.
 

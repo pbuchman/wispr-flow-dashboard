@@ -178,6 +178,24 @@ class DashboardTests(unittest.TestCase):
             finally:
                 server.shutdown()
 
+    def test_delayed_insights_follows_mac_today_without_changing_cached_counts(self):
+        day = dict(date="2026-01-02", desktop_words=12, mobile_words=5)
+        self.cache.path.write_text(json.dumps({
+            "snapshot": {"ownerUuid": "fixture", "heatmap": {"days": [day]}}
+        }))
+        shared = SharedSession(self.db.with_name("session-start"), self.db, self.cache)
+        with patch("dashboard.time.time_ns") as clock:
+            clock.return_value = (self.start + 20_000) * 1_000_000
+            first = shared.read(reset=True)
+            self.assertEqual(first["initial"], 22)
+            clock.return_value = (self.start + 200_000) * 1_000_000
+            later = shared.read()
+            self.assertEqual(later["daily"]["pc"], 107)
+            self.assertEqual(later["daily"]["phone"], 5)
+            self.assertEqual(later["initial"], 22)
+            self.assertEqual(shared.read(reset=True)["initial"], 112)
+        self.assertEqual(self.cache.read(day["date"])["pc"], 12)
+
     def test_daily_counts_are_separate(self):
         day = dict(date="2026-01-02", desktop_words=400, mobile_words=40)
         self.cache.path.write_text(json.dumps({

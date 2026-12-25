@@ -35,8 +35,8 @@ function fill(d) {
     $("base").querySelector('[data-v="0"]').click();
   }
   txt("mac-today", d.macToday == null ? "—" : num(d.macToday));
-  txt("total", daily ? num(daily.pc + daily.phone) : "—");
-  txt("pc", daily ? num(daily.pc) : "—");
+  txt("total", num(daily ? daily.pc + daily.phone : d.macToday));
+  txt("pc", num(daily?.pc ?? d.macToday));
   txt("phone", daily ? num(daily.phone) : "—");
   txt("saved", daily ? clock(daily.saved) : "unavailable");
   const minutes = d.elapsedMinutes;

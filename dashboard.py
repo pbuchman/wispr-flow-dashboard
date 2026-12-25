@@ -110,11 +110,15 @@ def session(start, now, database=FLOW / "flow.sqlite", daily=DAILY):
     rows = [row for row in today if row[0] >= since]
     words = sum(row[1] for row in rows)
     duration = sum(row[2] for row in rows)
+    mac_today = sum(row[1] for row in today)
+    totals = daily.read(local.date().isoformat())
+    if totals is not None:
+        # Insights can lag behind local recordings. Keep the cached reading intact.
+        totals = dict(totals, pc=max(mac_today, totals["pc"]))
     return dict(
         since=since, elapsedMinutes=(now - since) // 60_000, recordings=rows, recordingMs=duration,
         wpm=words * 60_000 / duration if duration else None,
-        macToday=sum(row[1] for row in today),
-        daily=daily.read(local.date().isoformat()),
+        macToday=mac_today, daily=totals,
     )
 
 

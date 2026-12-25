@@ -29,7 +29,7 @@ Whenever I start a focused block of work, I reset the session and keep the dashb
 | Recording time | Combined length of the recordings, including pauses within them |
 | Dictation speed | Session words divided by recording time in minutes |
 | Mac today | Words dictated on this Mac since local midnight |
-| Words today | Combined desktop and mobile totals from Wispr Insights |
+| Words today | The higher of Mac today and Wispr Insights Desktop, plus Mobile when available |
 
 Three interactive charts show cumulative word count, individual recordings and dictation speed. The dashboard checks for updates every two seconds. All connected devices share the same session. **Reset session** starts a new block on every device and leaves both daily totals intact.
 
